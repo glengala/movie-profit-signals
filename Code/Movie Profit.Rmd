@@ -1,0 +1,413 @@
+---
+title: "Project"
+output: html_document
+date: "2025-08-18"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+## Task 1 part a
+```{r}
+
+#install.packages("lubridate")
+library(lubridate)
+library(dplyr)
+
+#load the data
+marks <- read.csv("studentmarks.csv", header = TRUE, sep =",",check.names = FALSE)
+head(marks)
+
+#understand structure of data frame
+str(marks)
+
+#convert column "dob" to Date type 
+marks$dob<- as.Date(marks$dob,format = "%d/%m/%Y")
+
+#create new numeric column "age1" and calculate age with lubridate::interval()
+marks <- marks %>% mutate(age1=floor(interval(dob,Sys.Date())/years(1)))
+
+#check the structure of data frame, make sure column "age1" is numeric
+str(marks)
+
+```
+## Task 1 - part b
+```{r}
+library(tidyr) 
+
+#separate the column "dob" into "Year", "Month", "Date" and create new integer column "age 2" based on the "Year" column
+
+marks1<- marks %>% 
+  separate(dob,into=c("Year","Month","Date"),sep="-") %>%
+  mutate(Year=as.integer(Year),
+         age2=as.integer(format(Sys.Date(), "%Y"))-Year)
+
+#confirm the structure of data frame
+str(marks1)
+
+#view data frame
+head(marks1)
+
+```
+## Task 1 - part c
+```{r}
+
+library(ggplot2)
+
+#transform table to long format, ready for visualization
+
+marks1<-pivot_longer(marks1,cols=matches("2020|2021|2022"), names_to="Study_Year", values_to="Marks")
+
+
+#create scatter plot for Student vs Marks of all 3 years
+ggplot(marks1, aes(x=Studentname, y=Marks,color=Study_Year ))+ geom_point(size=3)+
+  geom_line(aes(group=Studentname),alpha=0.3)+
+  labs(title="Student Marks Over Three Years",
+       x="Student Names",
+       y=" Marks",
+       color= "Year of Study")+theme_minimal()
+```
+
+## Task 1 - part d
+```{r}
+
+#calculate total marks for all students & filter only students with at least 200 total marks
+
+marks1 <- marks1 %>% 
+  
+  group_by(Studentname) %>% 
+  summarise(TotalMarks=sum(Marks)) %>%
+  filter(TotalMarks>=200)
+
+head(marks1)
+
+#create bar chart for students and total marks in descending order of total marks.
+
+ggplot(marks1, aes(x=reorder(Studentname,-TotalMarks), y=TotalMarks))+ geom_bar(stat="identity",fill="lightblue")+
+  labs(title="Total Student Marks Over Three Years (at least 200)",
+       x="Student Names",
+       y="Total Marks")+theme_minimal()
+
+```
+```{r}
+library(tidyr)
+library(ggplot2)
+
+marks_long <- marks %>%
+  pivot_longer(
+    cols = matches("2020|2021|2022"),
+    names_to = "Study_Year",
+    values_to = "Marks"
+  ) %>%
+  mutate(Study_Year = factor(Study_Year, levels = c("2020", "2021", "2022")))
+
+ggplot(marks_long, aes(x = Studentname, y = Marks, color = Study_Year)) +
+  geom_point(size = 3) +
+  geom_line(aes(group = Studentname), alpha = 0.3) +
+  labs(title = "Student Marks Over Three Years",
+       x = "Student Names",
+       y = "Marks",
+       color = "Year of Study") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+```
+
+
+## Task 2 - part a
+```{r}
+
+#load data
+movie<- read.csv("Movies.csv",header=TRUE,sep=",")
+
+#view dataframe
+head(movie)
+
+#check for columns' names
+names(movie)
+
+#get total missing value for each column
+colSums(is.na(movie))
+
+#visualize the missing value percentage to decide how to deal with missing value.
+library(naniar)
+vis_miss(movie)
+
+#After inspecting the missing value, the majority of missing value is at Aspect_ratio (with 75 null values). This column will be removed from the dataset, as it is not relevant to the core objective of this analysis.
+
+#For the remaining columns, the proportion of missing values is negligible, representing less than 0.1% of the total data for each column. Removing these rows will have minimal impact on the overall dataset size, ensuring that data integrity is maintained for the subsequent analysis. 
+
+#remove "Aspect_ratio"
+movie<- movie %>% select(-Aspect_ratio)
+
+#remove missing values in each column
+movie<-na.omit(movie)
+
+#recheck for any missing value
+any(is.na(movie))
+
+
+```
+
+## Task 2 - part b
+
+```{r}
+library(dplyr)
+library(ggpubr)
+
+#create "Profit" column
+movie_new <- movie %>% mutate(Profit = Gross-Budget)
+
+#select only important variables that might impact Profit
+movie_new <- movie_new %>% select(c(Reviews,Votes,Cast_total_facebook_likes,Imdb_score,Movie_facebook_likes,Profit))
+
+
+#identify any outliers:
+
+#reshape to long format: variable name + value for one faced boxplot
+movie_long <- movie_new %>%
+  pivot_longer(
+    cols = everything(),                # include all selected vars
+    names_to = "Variable",
+    values_to = "Value"
+  )
+
+#faceted boxplots for all variables
+ggplot(movie_long, aes(x = Variable, y = Value)) +
+  geom_boxplot(fill = "lightblue", outlier.colour = "red", outlier.size = 2) +
+  facet_wrap(~ Variable, scales = "free") +
+  theme_minimal() +
+  labs(
+    title = "Outlier Scan Across Selected Movie Variables",
+    y = "Value",
+    x = NULL
+  )
+
+#validate the outliers in each column to decide keep or remove outliers
+check_outlier<- function(df,column){
+  max_vote<-which.max(df[[column]])
+  print(df[max_vote,])
+}
+
+str(movie_new)
+check_outlier(movie_new,"Votes")
+check_outlier(movie_new,"Reviews")
+check_outlier(movie_new,"Imdb_score")
+check_outlier(movie_new,"Cast_total_facebook_likes")
+check_outlier(movie_new,"Movie_facebook_likes")
+check_outlier(movie_new,"Imdb_score")
+
+#__________________________________________________________________________
+
+#understand the distribution of profit
+ggplot(movie_new,aes(x=Profit/1e6))+geom_boxplot(fill = "skyblue", outlier.colour = "red", outlier.size = 2) +
+  labs(title = "Outlier Detection for Profit",
+       y = "Profit ($)") +
+  scale_y_continuous(labels = scales::comma) +
+  theme_minimal()
+
+#get the statistical summary of "Profit" column
+summary(movie_new$Profit)
+
+#demonstrate the relationship between "Profit" and "Imdb_score"
+plot1<-ggplot(movie_new,aes(x=Imdb_score,y=Profit/1e6))+
+  geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels=scales::dollar_format(suffix="M"))+
+  labs(title = "IMDB Score vs Movie Profit \n(Full Range)", x= "IMDB Score",y="Profit (in million of dollars)")+ 
+  theme_minimal()
+
+#get central 98% of Profit value
+
+profit_cap<- quantile(movie_new$Profit,0.99)
+profit_floor<- quantile(movie_new$Profit,0.01)
+
+# zoom-in plot highlights central 98% of Profit values to reveal relationships obscured by extreme values 
+
+plot2<-ggplot(filter(movie_new,Profit >=profit_floor, Profit <= profit_cap),aes(x=Imdb_score,y=Profit/1e6))+
+  geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels=scales::dollar_format(suffix="M"))+
+  labs(title = "IMDB Score vs Movie Profit \n(Central 98% of Values)", x= "IMDB Score",y="Profit (in million of dollars)")+ 
+  theme_minimal()
+
+#show 2 plots side by side
+ggarrange(plot1,plot2, ncol=2)
+
+#demonstrate the relationship between "Profit" and "Reviews"
+
+plot3<-ggplot(movie_new,aes(x=Reviews,y=Profit/1e6))+geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels=scales::dollar_format(suffix="M"))+
+  labs(title = "Reviews vs Movie Profit \n(Full Range)", x= "Reviews",y="Profit (in million of dollars)")+ theme_minimal()
+
+# zoom-in plot highlights central 98% of Profit values to reveal relationships obscured by extreme values
+
+plot4<-ggplot(filter(movie_new,Profit >=profit_floor, Profit <= profit_cap),aes(x=Reviews,y=Profit/1e6))+
+  geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels=scales::dollar_format(suffix="M"))+
+  labs(title = "Reviews vs Movie Profit \n(Central 98% of Values)", x= "Reviews",y="Profit (in million of dollars)")+ 
+  theme_minimal()
+
+#show 2 plots side by side
+
+ggarrange(plot3,plot4, ncol=2)
+
+#relationship between Profit and Audience's Vote
+
+plot5<-ggplot(movie_new,aes(x=Votes,y=Profit/1e6))+geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels=scales::dollar_format(suffix="M"))+
+  labs(title = "Audience's Votes vs Movie Profit \n(Full Range)", x= "Audience's Votes",y="Profit (in million of dollars)")+ theme_minimal()
+
+# zoom-in plot highlights central 98% of Profit values to reveal relationships obscured by extreme values
+
+plot6<-ggplot(filter(movie_new,Profit >=profit_floor, Profit <= profit_cap),aes(x=Votes,y=Profit/1e6))+
+  geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels=scales::dollar_format(suffix="M"))+
+  labs(title = "Audience's Votes vs Movie Profit \n(Central 98% of Values)", x= "Audience's Votes",y="Profit (in million of dollars)")+ 
+  theme_minimal()
+
+#show 2 plots side by side
+
+ggarrange(plot5,plot6, ncol=2)
+
+
+#relationship between Profit and Cast Facebook's Likes
+
+plot7<-ggplot(movie_new,aes(x=Cast_total_facebook_likes/1e6,y=Profit/1e6))+geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels=scales::dollar_format(suffix="M"))+
+  labs(title = "Total Cast's Facebook Likes vs  \nMovie Profit (Full Range)", x= "Facebook likes of total Cast (in million)",y="Profit (in million of dolars)")+ theme_minimal()
+
+# zoom-in plot highlights central 98% of Profit values to reveal relationships obscured by extreme values
+
+plot8<-ggplot(filter(movie_new,Profit >=profit_floor, Profit <= profit_cap),aes(x=Cast_total_facebook_likes/1e6,y=Profit/1e6))+
+  geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels=scales::dollar_format(suffix="M"))+
+  labs(title = "Total Cast's Facebook Likes vs  \nMovie Profit \n(Central 98% of Values)", x= "Facebook likes of total Cast (in million)",y="Profit (in million of dollars)")+ 
+  theme_minimal()
+
+#show 2 plots side by side
+
+ggarrange(plot7,plot8,ncol =2)
+
+#relationship between Profit and Movie Facebook's Likes
+
+plot9<-ggplot(movie_new,aes(x=Movie_facebook_likes/1e6,y=Profit/1e6))+geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels =scales::dollar_format(suffix="M"))+
+  labs(title ="Movie's Facebook Likes vs \nMovie Profit (Full Range)", 
+                     x= "Facebook likes of Movies(in million)",
+                     y="Profit (in million of dollars)")+ theme_minimal()
+
+# zoom-in plot highlights central 98% of Profit values to reveal relationships obscured by extreme values
+
+plot10<-ggplot(filter(movie_new,Profit >=profit_floor, Profit <= profit_cap),aes(x=Movie_facebook_likes/1e6,y=Profit/1e6))+
+  geom_point(size=3,alpha=0.7)+geom_smooth(method="lm",se=FALSE)+
+  scale_y_continuous(labels=scales::dollar_format(suffix="M"))+
+  labs(title = "Movie's Facebook Likes vs \nMovie Profit \n(Central 98% of Values)", x= "Facebook likes of Movies (in million)",y="Profit (in million of dollars)")+ 
+  theme_minimal()
+
+#show 2 plots side by side
+
+ggarrange(plot9,plot10,ncol=2)
+
+```
+
+
+
+
+#### Summary of Profit Relationship Findings:
+
+##### After investigating, outliers in Votes, Reviews, IMDb_score, Cast_total_facebook_likes, Movie_facebook_likes, and Profit were retained as they reflect genuine market patterns or are explainable by dataset context. Profit figures use domestic gross only, so extreme values do not represent total global outcomes. Negative extremes typically align with low IMDb scores and minimal engagement, while positives reflect strong domestic success. Temporal context accounted for lower engagement on older titles. No evidence of data errors was found. Due to Profit’s wide range, both a full‑range plot and a zoom‑in on the central 98% are presented to show overall trends and highlight the clearer relationships in typical cases.
+
+##### Overall, the graphs show approximately positive relationships between Profit and Votes, Reviews, IMDb_score, Cast_total_facebook_likes, and Movie_facebook_likes, though the strength of these relationships varies across variables.
+
+
+
+## Task 2 - Part c
+
+##### Since the task focuses on analyzing the trend and correlation between Profit and other variables, I will reduce the influence of extreme outliers by restricting the analysis to the central 98% of continuous variable values. This approach retains most of the data while minimizing distortion from extreme cases, providing a clearer picture of general trends.
+
+```{r}
+library(corrplot)
+
+# get the central 98% of all variables
+movie_trimmed<-movie_new %>%
+  filter(if_any(
+    everything(),
+    ~. >= quantile(.,0.01)&
+      .<= quantile(.,0.99)
+  ))
+
+
+#check distribution of other variables to decide on correlation method
+
+#reshape to long format
+
+movie_long1 <- movie_trimmed %>%
+  pivot_longer(
+    cols=everything(),
+    names_to="Variable",
+    values_to="Value"
+  )
+ggplot(movie_long1, aes(x = Value)) +
+  geom_histogram(bins=30) +
+  facet_wrap(~ Variable, scales = "free") +
+  theme_minimal() +
+  labs(
+    title = "Distribution of Variables",
+    y = "Counts",
+    x = "Value"
+  )
+
+#since the all filtered variables are not normally distributed, "spearman" method will be used to mitigate the skewed distribution
+
+cor_matrix<- cor(movie_trimmed, method="spearman")
+print("Correlation matrix with Spearman method")
+print(round(cor_matrix,2))
+
+#visualise the correlation for quick investigation
+corrplot(cor_matrix,method="circle",type="upper")
+
+#cross-check with "kendall" method
+cor_matrix1<- cor(movie_trimmed, method="kendall")
+print("Correlation matrix with Kendall method")
+print(round(cor_matrix1,2))
+
+#visualise the correlation for quick investigation
+corrplot(cor_matrix1,method="circle",type="upper")
+```
+
+
+
+### Summary of findings:
+
+##### Similar to part b findings, all of the variables: Reviews , Votes , Cast_total_facebook_likes,  Imdb_score, Movie_facebook_likes have positive correlation to Profit. This means that when one of the variables from the list above increases, Profit tends to increase as well. From the analysis,under Spearman method, among all variables,Votes has the most significant impact on Profit with 0.38 score, following by Imdb_score with 0.24. Surprisingly, Facebook likes (from total cast and Movie) have a weaker correlation with Profit (less than 0.10 score), this may be social media likes don't always translate directly into financial success or critical acclaim.
+
+##### The strongest relationship is likely to be between Review and Votes. This is because these variable are often highly related to each other(e.g, a movie with a lot of votes will likely have a lot of reviews).
+
+
+## Task 2 - part d:
+```{r}
+# Plot Strong Correlations:
+
+ggplot(movie_trimmed,aes(x=Reviews,y=Votes/1e6))+geom_point(size=3,alpha=0.7,color="lightpink") +geom_smooth(method = "lm",se=FALSE)+labs(title = "Strong Correlation: Reviews vs. Audience's Votes ", y= "Audience's Votes(in million)",x="Reviews")+ theme_minimal()
+
+#No other pairs in this dataset fall in the 0.7 to 0.9 band (confirmed with "kendall" method), so only one strong correlation could be plotted
+
+# Plot Weak Correlations (0.25 to 0.45 correltion score):
+
+ggplot(movie_trimmed,aes(x=Cast_total_facebook_likes/1e3,y=Reviews))+geom_point(size=3,alpha=0.7,color="skyblue") +geom_smooth(method = "lm",se=FALSE)+labs(title = "Weak Correlation: Reviews vs. Total Cast's Facebook Likes", y= "Reviews",x="Total Cast's Facebook Likes (in thousand)")+ theme_minimal()
+
+ggplot(movie_trimmed,aes(x=Imdb_score,y=Reviews))+geom_point(size=3,alpha=0.7,color="skyblue") +geom_smooth(method = "lm",se=FALSE)+labs(title = "Weak Correlation: Reviews vs. IMDB score", y= "Reviews",x="IMDB score")+ theme_minimal()
+
+```
+
+#### Overall,under Spearman method, Reviews and Votes shows a strong correlation (0.77) — movies with more audience votes tend to have more reviews, reflecting higher audience engagement.
+
+#### Weak correlation with Profit: All social and review metrics (Facebook likes, Reviews, IMDb score) show low correlation (<0.25) with Profit, suggesting that financial success is influenced by factors beyond audience engagement.
+
+
