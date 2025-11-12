@@ -46,13 +46,31 @@ By analysing audience behaviour and media engagement metrics, this project revea
 ## Visual Summary
 #### Variables Distribution
 
+![Variables Distribution](Visualisation/variable_distribution.jpg)
+
 #### Profit vs IMDb Score
 
-#### Profit vs Votes / Reviews
+![Profit vs IMDb Score](Visualisation/profit_vs_score.jpg)
 
-#### Profit vs Facebook Likes
+#### Profit vs Votes
 
-#### Correlation Heatmap
+![Profit vs Votes](Visualisation/profit_vs_vote.jpg)
+
+#### Profit vs Reviews
+
+![Profit vs Reviews](Visualisation/profit_vs_review.jpgg)
+
+#### Profit vs Cast's Facebook Likes
+
+![Profit vs Cast's Facebook Likes](Visualisation/profit_vs_castlike.jpg)
+
+#### Profit vs Movies's Facebook Likes
+
+![Profit vs Movie's Facebook Likes](Visualisation/profit_vs_movielike.jpg)
+
+#### Correlation Matrix
+
+![Correlation Matrix](Visualisation/correlation_matrix_spm.jpg)
 
 ## Reflection
 
